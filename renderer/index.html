@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="black">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vid2Audio</title>
+<style>
+  html[data-theme="black"]{--bg1:#000;--bg2:#000;--card:rgba(14,16,28,.82);--line:#23263a;--text:#e5e7eb;--muted:#8b93b0;--accent:#22d3ee;--green:#4ade80;--red:#f87171}
+  html[data-theme="dark"]{--bg1:#0b1020;--bg2:#1c2752;--card:rgba(19,28,51,.72);--line:#26305c;--text:#e5e7eb;--muted:#8b93b0;--accent:#38bdf8;--green:#4ade80;--red:#f87171}
+  html[data-theme="light"]{--bg1:#f8fafc;--bg2:#dbe4ff;--card:rgba(255,255,255,.78);--line:#c7d2e8;--text:#1e293b;--muted:#64748b;--accent:#0284c7;--green:#16a34a;--red:#dc2626}
+  html[data-theme="cyber"]{--bg1:#0d021a;--bg2:#3b0764;--card:rgba(30,10,50,.72);--line:#4c1d95;--text:#f5d0fe;--muted:#a78bfa;--accent:#f0abfc;--green:#4ade80;--red:#f87171}
+  html[data-theme="sunset"]{--bg1:#1c0500;--bg2:#7c2d12;--card:rgba(45,15,5,.72);--line:#7c2d12;--text:#fed7aa;--muted:#fb923c;--accent:#fb923c;--green:#4ade80;--red:#f87171}
+  html[data-theme="matrix"]{--bg1:#000;--bg2:#001a00;--card:rgba(0,20,0,.8);--line:#14532d;--text:#86efac;--muted:#16a34a;--accent:#22c55e;--green:#4ade80;--red:#f87171}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',system-ui,sans-serif;color:var(--text);background:radial-gradient(1100px 750px at 75% -10%,var(--bg2) 0%,var(--bg1) 60%);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:36px 16px;gap:16px;transition:background .4s,color .4s}
+  canvas{position:fixed;inset:0;pointer-events:none}#sky{z-index:0}#bubbles{z-index:1}
+  .corner{position:fixed;top:12px;right:12px;z-index:20;display:flex;gap:8px}
+  .corner button{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-size:13px;cursor:pointer;backdrop-filter:blur(8px);transition:.2s}
+  .corner button:hover{border-color:var(--accent)}
+  .wrap{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;max-width:560px}
+  body.zen .wrap,body.zen footer{display:none}
+  h1{font-size:28px}.sub{color:var(--muted);font-size:14px}
+  .banner{width:100%;padding:10px 14px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:14px;backdrop-filter:blur(8px)}
+  .banner.ok{color:var(--green)}.banner.err{color:var(--red)}
+  #drop{width:100%;border:2px dashed var(--line);border-radius:14px;padding:42px 20px;text-align:center;cursor:pointer;transition:.15s;background:var(--card);backdrop-filter:blur(8px)}
+  #drop.hot{border-color:var(--accent);box-shadow:0 0 24px -6px var(--accent)}#drop b{color:var(--accent)}
+  .controls{display:flex;gap:10px;width:100%;flex-wrap:wrap}
+  .field{flex:1;min-width:150px;display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+  select{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-size:14px}
+  button.primary{background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;border:0;border-radius:8px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer}
+  button.primary:disabled{opacity:.45;cursor:not-allowed}
+  button.ghost{background:var(--card);border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:10px 18px;font-size:14px;cursor:pointer}
+  #list{width:100%;display:flex;flex-direction:column;gap:8px}
+  .item{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:13px;display:flex;flex-direction:column;gap:6px}
+  .item .row{display:flex;justify-content:space-between;gap:10px}
+  .item .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .item .st{color:var(--muted);white-space:nowrap}.item .st.saved{color:var(--green)}.item .st.failed{color:var(--red)}
+  .bar{height:4px;border-radius:2px;background:rgba(0,0,0,.25);overflow:hidden}
+  html[data-theme="light"] .bar{background:rgba(0,0,0,.08)}
+  .bar i{display:block;height:100%;width:0%;background:var(--accent);transition:width .2s}
+  footer{color:var(--muted);font-size:12px;margin-top:auto;position:relative;z-index:2}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<canvas id="bubbles"></canvas>
+<div class="corner">
+  <button id="theme">⚫ Black</button>
+  <button id="hideui">🫧 Hide UI</button>
+</div>
+<div class="wrap">
+  <h1>🎧 Vid2Audio</h1>
+  <div class="sub">Convert videos to audio — 100% offline, on your device.</div>
+  <div class="banner" id="engine">Loading engine…</div>
+  <div id="drop"><b>Drop video files here</b><br><span class="sub">or click to browse — MP4, WebM, MKV, MOV, AVI…</span></div>
+  <input type="file" id="picker" multiple accept="video/*,audio/*,.mkv,.avi,.mov,.webm,.m4v" hidden>
+  <div class="controls">
+    <div class="field"><label>Output format</label>
+      <select id="fmt"><option value="mp3">MP3 — most compatible</option><option value="wav">WAV — lossless, huge</option><option value="flac">FLAC — lossless, smaller</option></select></div>
+    <div class="field"><label>Quality / bitrate</label>
+      <select id="br"><option value="128k">128 kbps</option><option value="192k" selected>192 kbps — good</option><option value="256k">256 kbps</option><option value="320k">320 kbps — best</option></select></div>
+    <div class="field"><label>&nbsp;</label>
+      <div style="display:flex;gap:8px"><button class="primary" id="go">⚡ Convert All</button><button class="ghost" id="clear">Clear</button></div></div>
+  </div>
+  <div id="list"></div>
+</div>
+<footer>grab a bubble or square — release to pop / shatter · your files never leave your computer</footer>
+
+<script src="vendor/ffmpeg.min.js"></script>
+<script>
+/* ---------- themes ---------- */
+const rootEl = document.documentElement;
+const THEMES = ['black','dark','light','cyber','sunset','matrix'];
+const THEME_LABEL = { black:'⚫ Black', dark:'🌙 Dark', light:'☀️ Light', cyber:'🌆 Cyberpunk', sunset:'🌇 Sunset', matrix:'🟩 Matrix' };
+function setTheme(t){ rootEl.dataset.theme = t; try{localStorage.setItem('v2a-theme',t);}catch(e){} document.getElementById('theme').textContent = THEME_LABEL[t]; }
+document.getElementById('theme').onclick = () => setTheme(THEMES[(THEMES.indexOf(rootEl.dataset.theme)+1)%THEMES.length]);
+let savedTheme = 'black';
+try{ savedTheme = localStorage.getItem('v2a-theme') || 'black'; }catch(e){}
+if (!THEMES.includes(savedTheme)) savedTheme = 'black';
+setTheme(savedTheme);
+document.getElementById('hideui').onclick = () => {
+  const zen = document.body.classList.toggle('zen');
+  document.getElementById('hideui').textContent = zen ? '👁 Show UI' : '🫧 Hide UI';
+};
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('zen')){ document.body.classList.remove('zen'); document.getElementById('hideui').textContent = '🫧 Hide UI'; } });
+
+/* ---------- canvases ---------- */
+const skyC = document.getElementById('sky'), sctx = skyC.getContext('2d');
+const bubC = document.getElementById('bubbles'), bctx = bubC.getContext('2d');
+let W = 0, H = 0;
+function resize(){
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  for (const c of [skyC, bubC]){ c.width = W*dpr; c.height = H*dpr; }
+  sctx.setTransform(dpr,0,0,dpr,0,0); bctx.setTransform(dpr,0,0,dpr,0,0);
+}
+window.addEventListener('resize', resize); resize();
+
+/* ---------- palettes ---------- */
+const STAR_COLORS = {
+  black:['#ffffff','#e0e7ff','#c7d2fe','#f5d0fe','#bfdbfe'],
+  dark:['#ffffff','#9bd4ff','#c4b5fd','#f9a8d4','#bae6fd'],
+  light:['#312e81','#6d28d9','#0369a1','#9d174d','#475569'],
+  cyber:['#f0abfc','#22d3ee','#a78bfa','#f472b6','#67e8f9'],
+  sunset:['#fdba74','#fb923c','#fda4af','#fde68a','#fca5a5'],
+  matrix:['#22c55e','#4ade80','#86efac','#16a34a','#bbf7d0']
+};
+const NEBULA_COLORS = {
+  dark:['88,28,135','30,58,138','13,148,136','190,24,93','49,46,129'],
+  light:['167,139,250','125,211,252','253,164,175','134,239,172','196,181,253'],
+  cyber:['217,70,239','34,211,238','139,92,246','236,72,153','88,28,135'],
+  sunset:['251,146,60','244,63,94','253,224,71','251,113,133','234,88,12'],
+  matrix:['34,197,94','21,128,61','74,222,128','16,185,129','5,46,22']
+};
+const BUBBLE_COLORS = {
+  black:['34,211,238','167,139,250','244,114,182','52,211,153','129,140,248'],
+  dark:['56,189,248','167,139,250','244,114,182','45,212,191','129,140,248'],
+  light:['96,165,250','167,139,250','249,168,212','94,234,212','147,197,253'],
+  cyber:['232,121,249','34,211,238','167,139,250','244,114,182','103,232,249'],
+  sunset:['251,146,60','244,114,182','253,224,71','251,113,133','249,115,22'],
+  matrix:['34,197,94','74,222,128','16,185,129','134,239,172','22,163,74']
+};
+let stars = [], nebs = [], shooting = [], blobs = [], rings = [], shards = [];
+let grabbed = null, mx = -9999, my = -9999, mouseSpeed = 0, lastMX = 0, lastMY = 0;
+
+/* ---------- stars ---------- */
+function build(){
+  const n = Math.min(420, Math.floor(W*H/4200));
+  stars = Array.from({length:n}, () => {
+    const z = Math.random()*0.85 + 0.15;
+    const ang = Math.PI*1.15 + (Math.random()-0.5)*0.6;
+    const sp = 0.04 + z*0.22;
+    return { x:Math.random()*W, y:Math.random()*H, z, tw:Math.random()*Math.PI*2, tws:0.004+Math.random()*0.02, c:Math.floor(Math.random()*5), vx:Math.cos(ang)*sp, vy:Math.sin(ang)*sp };
+  });
+  nebs = Array.from({length:5}, (_, i) => ({ x:Math.random(), y:Math.random(), r:0.22+Math.random()*0.3, dx:(Math.random()-0.5)*0.00006, dy:(Math.random()-0.5)*0.00006, i }));
+  makeBlobs();
+}
+function makeBlobs(){
+  const arr = [];
+  for (let i = 0; i < 16; i++){
+    const r = 26 + Math.random()*48;
+    arr.push({ shape:'bubble', x:Math.random()*W, y:Math.random()*H, vx:0, vy:0, r, baseR:r, ci:Math.floor(Math.random()*5), phase:Math.random()*Math.PI*2, rot:0, grabbed:false });
+  }
+  for (let i = 0; i < 4; i++){
+    const r = 28 + Math.random()*32;
+    arr.push({ shape:'square', x:Math.random()*W, y:Math.random()*H, vx:0, vy:0, r, baseR:r, ci:Math.floor(Math.random()*5), phase:Math.random()*Math.PI*2, rot:Math.random()*Math.PI, grabbed:false });
+  }
+  blobs = arr;
+}
+build();
+window.addEventListener('resize', build);
+
+function spawnShooting(){
+  if (shooting.length < 2 && Math.random() < 0.01)
+    shooting.push({ x:Math.random()*W, y:Math.random()*H*0.4, vx:7+Math.random()*5, vy:2.5+Math.random()*2, life:1 });
+}
+function drawStars(theme){
+  sctx.clearRect(0, 0, W, H);
+  if (theme !== 'black'){
+    const neb = NEBULA_COLORS[theme];
+    for (const nb of nebs){
+      nb.x += nb.dx; nb.y += nb.dy;
+      if (nb.x < -0.3) nb.x += 1.6; if (nb.x > 1.3) nb.x -= 1.6;
+      if (nb.y < -0.3) nb.y += 1.6; if (nb.y > 1.3) nb.y -= 1.6;
+      const cx = nb.x*W, cy = nb.y*H, rr = nb.r*Math.min(W,H)*1.4;
+      const g = sctx.createRadialGradient(cx, cy, 0, cx, cy, rr);
+      g.addColorStop(0, 'rgba('+neb[nb.i]+','+(theme==='dark'?'0.14':'0.20')+')');
+      g.addColorStop(1, 'rgba('+neb[nb.i]+',0)');
+      sctx.fillStyle = g; sctx.fillRect(cx-rr, cy-rr, rr*2, rr*2);
+    }
+  }
+  const colors = STAR_COLORS[theme];
+  for (const s of stars){
+    s.x += s.vx; s.y += s.vy; s.tw += s.tws;
+    if (s.x < -4) s.x = W+4; else if (s.x > W+4) s.x = -4;
+    if (s.y < -4) s.y = H+4; else if (s.y > H+4) s.y = -4;
+    sctx.globalAlpha = (0.3+0.7*Math.abs(Math.sin(s.tw))) * (0.35+0.65*s.z);
+    sctx.fillStyle = colors[s.c];
+    sctx.beginPath(); sctx.arc(s.x, s.y, 0.4+s.z*1.5, 0, 6.2832); sctx.fill();
+  }
+  sctx.globalAlpha = 1;
+  spawnShooting();
+  for (let i = shooting.length-1; i >= 0; i--){
+    const sh = shooting[i];
+    sh.x += sh.vx; sh.y += sh.vy; sh.life -= 0.012;
+    if (sh.life <= 0 || sh.x > W+60 || sh.y > H+60){ shooting.splice(i,1); continue; }
+    const grad = sctx.createLinearGradient(sh.x, sh.y, sh.x-sh.vx*9, sh.y-sh.vy*9);
+    grad.addColorStop(0, theme==='light' ? 'rgba(30,41,59,'+sh.life+')' : 'rgba(255,255,255,'+sh.life+')');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    sctx.strokeStyle = grad; sctx.lineWidth = 1.6;
+    sctx.beginPath(); sctx.moveTo(sh.x, sh.y); sctx.lineTo(sh.x-sh.vx*9, sh.y-sh.vy*9); sctx.stroke();
+  }
+}
+
+/* ---------- pop / shatter ---------- */
+function popBubble(b){
+  const idx = blobs.indexOf(b); if (idx < 0) return;
+  blobs.splice(idx, 1);
+  rings.push({ x:b.x, y:b.y, r:b.r*0.5, life:1 });
+  const n = 4 + Math.floor(Math.random()*3);
+  for (let i = 0; i < n; i++){
+    if (blobs.length >= 60) break;
+    const ang = (i/n)*Math.PI*2 + Math.random()*0.8, sp = 3+Math.random()*4;
+    blobs.push({ shape:'bubble', x:b.x+Math.cos(ang)*b.r*0.3, y:b.y+Math.sin(ang)*b.r*0.3, vx:Math.cos(ang)*sp, vy:Math.sin(ang)*sp, r:b.r*0.35, baseR:b.r*0.55, ci:b.ci, phase:Math.random()*Math.PI*2, rot:0, grabbed:false });
+  }
+}
+function shatterSquare(b){
+  const idx = blobs.indexOf(b); if (idx < 0) return;
+  blobs.splice(idx, 1);
+  rings.push({ x:b.x, y:b.y, r:b.r*0.6, life:1 });
+  const n = 8 + Math.floor(Math.random()*5);
+  for (let i = 0; i < n; i++){
+    if (shards.length > 240) break;
+    const ang = Math.random()*Math.PI*2, sp = 2+Math.random()*6;
+    shards.push({ x:b.x, y:b.y, vx:Math.cos(ang)*sp, vy:Math.sin(ang)*sp-1, size:b.r*(0.18+Math.random()*0.25), rot:Math.random()*Math.PI, vr:(Math.random()-0.5)*0.3, ci:b.ci, life:1 });
+  }
+}
+function spawnSquare(){
+  const r = 28 + Math.random()*32, side = Math.floor(Math.random()*4);
+  let x, y, vx = 0, vy = 0;
+  if (side===0){ x=-50; y=Math.random()*H; vx=1; }
+  else if (side===1){ x=W+50; y=Math.random()*H; vx=-1; }
+  else if (side===2){ x=Math.random()*W; y=-50; vy=1; }
+  else { x=Math.random()*W; y=H+50; vy=-1; }
+  blobs.push({ shape:'square', x, y, vx:vx*(0.6+Math.random()*0.8), vy:vy*(0.6+Math.random()*0.8), r, baseR:r, ci:Math.floor(Math.random()*5), phase:Math.random()*Math.PI*2, rot:Math.random()*Math.PI, grabbed:false });
+}
+
+/* ---------- mouse: bubbles are ATTRACTED to your cursor, so you can grab them ---------- */
+window.addEventListener('pointermove', e => {
+  const dx = e.clientX-lastMX, dy = e.clientY-lastMY;
+  lastMX = e.clientX; lastMY = e.clientY; mx = e.clientX; my = e.clientY;
+  mouseSpeed = Math.min(mouseSpeed + Math.hypot(dx,dy)*0.4, 60);
+});
+window.addEventListener('pointerdown', e => {
+  mx = e.clientX; my = e.clientY;
+  let hit = null, best = 1e9;
+  for (const b of blobs){
+    const d = Math.hypot(b.x-mx, b.y-my) - b.r;
+    if (d < 40 && d < best){ best = d; hit = b; }
+  }
+  if (hit){ grabbed = hit; hit.grabbed = true; }
+  else {
+    rings.push({ x:e.clientX, y:e.clientY, r:10, life:1 });
+    for (const b of blobs){
+      const dx = b.x-e.clientX, dy = b.y-e.clientY, d = Math.hypot(dx,dy)||1;
+      if (d < 340){ const f = (1-d/340)*9; b.vx += (dx/d)*f; b.vy += (dy/d)*f; }
+    }
+  }
+});
+window.addEventListener('pointerup', () => {
+  if (grabbed){
+    if (grabbed.shape === 'square') shatterSquare(grabbed); else popBubble(grabbed);
+    grabbed = null;
+  }
+});
+window.addEventListener('blur', () => { if (grabbed){ grabbed.grabbed = false; grabbed = null; } });
+window.addEventListener('pointercancel', () => { if (grabbed){ grabbed.grabbed = false; grabbed = null; } });
+
+function drawBlobs(theme){
+  bctx.clearRect(0, 0, W, H);
+  const light = theme === 'light';
+  const pal = BUBBLE_COLORS[theme];
+  const zen = document.body.classList.contains('zen');
+  const R = zen ? 340 : 240;
+  const t = performance.now()*0.001;
+  mouseSpeed *= 0.92;
+  bctx.globalCompositeOperation = light ? 'source-over' : 'lighter';
+  let sqCount = 0;
+  for (let i = 0; i < blobs.length; i++){
+    const b = blobs[i];
+    if (b.shape === 'square') sqCount++;
+    if (b.shape !== 'square') b.r += (b.baseR - b.r)*0.01;
+    if (b.grabbed){
+      b.vx += (mx-b.x)*0.2; b.vy += (my-b.y)*0.2;
+      if (b.shape === 'square') b.rot += 0.08;
+    } else {
+      const dx = b.x-mx, dy = b.y-my, d2 = dx*dx+dy*dy;
+      if (d2 < R*R){
+        const d = Math.sqrt(d2)||1;
+        const f = Math.pow(1-d/R, 2)*(0.5+mouseSpeed*0.04);
+        b.vx -= (dx/d)*f; b.vy -= (dy/d)*f;      /* attraction: they come to YOU now */
+        if (d < 80){ b.vx *= 0.92; b.vy *= 0.92; }
+      }
+    }
+    for (let j = i+1; j < blobs.length; j++){
+      const o = blobs[j];
+      const ox = b.x-o.x, oy = b.y-o.y, od = Math.hypot(ox,oy)||1, min = (b.r+o.r)*0.8;
+      if (od < min){
+        const f = (1-od/min)*0.6;
+        b.vx += (ox/od)*f; b.vy += (oy/od)*f; o.vx -= (ox/od)*f; o.vy -= (oy/od)*f;
+      }
+    }
+    b.vx += (Math.random()-0.5)*0.03; b.vy += (Math.random()-0.5)*0.03;
+    b.vx *= 0.95; b.vy *= 0.95;
+    b.x += b.vx; b.y += b.vy;
+    if (b.shape === 'square') b.rot += 0.003 + Math.hypot(b.vx,b.vy)*0.0015;
+    const m = b.r*0.5;
+    if (b.x < m) b.vx += 0.3; else if (b.x > W-m) b.vx -= 0.3;
+    if (b.y < m) b.vy += 0.3; else if (b.y > H-m) b.vy -= 0.3;
+    b.x = Math.max(-m, Math.min(W+m, b.x)); b.y = Math.max(-m, Math.min(H+m, b.y));
+    const c = pal[b.ci];
+    if (b.shape === 'bubble'){
+      const speed = Math.hypot(b.vx, b.vy);
+      const stretch = 1 + Math.min(speed*0.04, 0.55);
+      const wob = 1 + (b.grabbed ? 0.12 : 0.05)*Math.sin(t*(b.grabbed?8:2)+b.phase);
+      bctx.save(); bctx.translate(b.x, b.y); bctx.rotate(Math.atan2(b.vy, b.vx)); bctx.scale(stretch*wob, wob/stretch);
+      const g = bctx.createRadialGradient(0, 0, 0, 0, 0, b.r);
+      if (light){ g.addColorStop(0,'rgba('+c+',0.55)'); g.addColorStop(0.75,'rgba('+c+',0.22)'); g.addColorStop(1,'rgba('+c+',0)'); }
+      else { g.addColorStop(0,'rgba('+c+',0.5)'); g.addColorStop(0.6,'rgba('+c+',0.16)'); g.addColorStop(1,'rgba('+c+',0)'); }
+      bctx.fillStyle = g; bctx.beginPath(); bctx.arc(0, 0, b.r, 0, 6.2832); bctx.fill();
+      bctx.restore();
+    } else {
+      const half = b.r*0.8;
+      bctx.save(); bctx.translate(b.x, b.y); bctx.rotate(b.rot);
+      const pulse = 1 + 0.05*Math.sin(t*2.2+b.phase);
+      bctx.scale(pulse, pulse);
+      const g = bctx.createLinearGradient(-half,-half,half,half);
+      g.addColorStop(0,'rgba('+c+',0.6)'); g.addColorStop(1,'rgba('+c+',0.1)');
+      bctx.fillStyle = g; bctx.fillRect(-half,-half,half*2,half*2);
+      bctx.strokeStyle = 'rgba('+c+','+(light?'0.55':'0.8')+')'; bctx.lineWidth = 1.5;
+      bctx.strokeRect(-half,-half,half*2,half*2);
+      bctx.restore();
+    }
+  }
+  if (sqCount < 4 && Math.random() < 0.005) spawnSquare();
+  for (let i = shards.length-1; i >= 0; i--){
+    const s = shards[i];
+    s.vy += 0.06; s.x += s.vx; s.y += s.vy; s.vx *= 0.99; s.rot += s.vr; s.life -= 0.02;
+    if (s.life <= 0){ shards.splice(i,1); continue; }
+    bctx.save(); bctx.translate(s.x, s.y); bctx.rotate(s.rot);
+    bctx.globalAlpha = s.life;
+    bctx.fillStyle = 'rgba('+pal[s.ci]+',0.7)';
+    bctx.fillRect(-s.size/2, -s.size/2, s.size, s.size);
+    bctx.restore();
+  }
+  bctx.globalAlpha = 1; bctx.globalCompositeOperation = 'source-over';
+  for (let i = rings.length-1; i >= 0; i--){
+    const r = rings[i];
+    r.r += 9; r.life -= 0.025;
+    if (r.life <= 0){ rings.splice(i,1); continue; }
+    bctx.strokeStyle = light ? 'rgba(2,132,199,'+r.life*0.6+')' : 'rgba(148,233,255,'+r.life*0.6+')';
+    bctx.lineWidth = 2; bctx.beginPath(); bctx.arc(r.x, r.y, r.r, 0, 6.2832); bctx.stroke();
+  }
+}
+function frame(){ drawStars(rootEl.dataset.theme); drawBlobs(rootEl.dataset.theme); requestAnimationFrame(frame); }
+if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+  drawStars(rootEl.dataset.theme); drawBlobs(rootEl.dataset.theme);
+} else requestAnimationFrame(frame);
+
+/* ---------- converter app ---------- */
+const $ = id => document.getElementById(id);
+let ffmpeg = null, queue = [], busy = false;
+const MIME = { mp3:'audio/mpeg', wav:'audio/wav', flac:'audio/flac' };
+function outName(name, fmt){
+  const base = name.replace(/\.[^.]+$/, '');
+  const ext = String(fmt).trim().toLowerCase().match(/^[a-z0-9]+/);
+  return base + '.' + (ext ? ext[0] : 'mp3');
+}
+function fmtBytes(n){
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n/1024).toFixed(1) + ' KB';
+  return (n/1048576).toFixed(1) + ' MB';
+}
+function escapeHtml(s){ return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+async function saveBlob(name, blob){
+  if (window.api && typeof window.api.saveFile === 'function')
+    return window.api.saveFile(name, await blob.arrayBuffer());
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  return true;
+}
+async function initEngine(){
+  const banner = $('engine');
+  try {
+    if (!window.FFmpeg) throw new Error('ffmpeg.min.js failed to load');
+    const coreUrl = new URL('vendor/ffmpeg-core.js', location.href).href;
+    ffmpeg = window.FFmpeg.createFFmpeg({ log:false, corePath: coreUrl });
+    await ffmpeg.load();
+    banner.textContent = '● Engine ready — drop files and convert';
+    banner.className = 'banner ok';
+  } catch (e){
+    banner.textContent = '❌ Engine failed: ' + e.message;
+    banner.className = 'banner err';
+  }
+}
+initEngine();
+function addFiles(files){
+  for (const f of files) if (!queue.some(q => q.file === f)) queue.push({ file:f, status:'queued', pct:0 });
+  render();
+}
+$('drop').onclick = () => $('picker').click();
+$('picker').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+['dragenter','dragover'].forEach(ev => $('drop').addEventListener(ev, e => { e.preventDefault(); $('drop').classList.add('hot'); }));
+['dragleave','drop'].forEach(ev => $('drop').addEventListener(ev, e => { e.preventDefault(); $('drop').classList.remove('hot'); }));
+$('drop').addEventListener('drop', e => { if (e.dataTransfer) addFiles(e.dataTransfer.files); });
+$('clear').onclick = () => { if (!busy){ queue = []; render(); } };
+function render(){
+  const list = $('list'); list.innerHTML = '';
+  queue.forEach(q => {
+    const div = document.createElement('div'); div.className = 'item';
+    div.innerHTML = '<div class="row"><span class="name">' + escapeHtml(q.file.name) + ' (' + fmtBytes(q.file.size) + ')</span><span class="st ' + q.status + '">' + q.status + '</span></div><div class="bar"><i style="width:' + (q.pct||0) + '%"></i></div>';
+    list.appendChild(div);
+  });
+  $('go').disabled = busy || queue.length === 0;
+}
+$('go').onclick = async () => {
+  if (busy) return;
+  if (!ffmpeg){ $('engine').textContent = '❌ Engine not ready — restart the app'; return; }
+  busy = true; $('go').textContent = '⏳ Converting…'; render();
+  const fmt = $('fmt').value, br = $('br').value;
+  let done = 0, failed = 0;
+  for (let i = 0; i < queue.length; i++){
+    const q = queue[i];
+    if (q.status === 'saved') continue;
+    q.status = 'working…'; q.pct = 0; render();
+    try {
+      const inp = 'in' + i + (q.file.name.match(/\.[^.]+$/)||[''])[0];
+      const out = outName(q.file.name, fmt);
+      ffmpeg.FS('writeFile', inp, new Uint8Array(await q.file.arrayBuffer()));
+      const args = ['-i', inp, '-vn'];
+      if (fmt === 'mp3') args.push('-b:a', br);
+      args.push(out);
+      await ffmpeg.run(...args);
+      const data = ffmpeg.FS('readFile', out);
+      const blob = new Blob([data.buffer || data], { type: MIME[fmt] || 'application/octet-stream' });
+      ffmpeg.FS('unlink', inp); ffmpeg.FS('unlink', out);
+      q.status = 'saved'; q.pct = 100; done++; render();
+      await saveBlob(out, blob);
+    } catch (e){ q.status = 'failed'; q.pct = 0; failed++; render(); console.error(e); }
+  }
+  busy = false; $('go').textContent = '⚡ Convert All'; render();
+  $('engine').textContent = done + ' converted' + (failed ? ', ' + failed + ' failed' : '') + ' — ready for more';
+};
+</script>
+</body>
+</html>

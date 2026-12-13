@@ -1,0 +1,25 @@
+{
+  "name": "vid2audio",
+  "productName": "Vid2Audio",
+  "version": "1.0.0",
+  "description": "Offline video to audio converter",
+  "author": "Your Name <you@example.com>",
+  "license": "MIT",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.vid2audio.app",
+    "productName": "Vid2Audio",
+    "directories": { "output": "installer" },
+    "files": ["main.js", "preload.js", "index.html", "vendor/**/*"],
+    "win": { "target": ["nsis", "portable"] },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+  }
+}
