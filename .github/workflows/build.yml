@@ -7,13 +7,12 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: npm install
       - run: npm run dist
-      - uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            installer/*.exe
+
