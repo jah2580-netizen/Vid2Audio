@@ -4,13 +4,13 @@ on:
   push:
     tags:
       - 'v*'
-  workflow_dispatch:        # lets you trigger a run manually from the Actions tab
+  workflow_dispatch:
 
 permissions:
-  contents: write           # needed so the token can create releases & upload files
+  contents: write
 
 jobs:
-    build:
+  build:
     runs-on: windows-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -34,19 +34,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: vid2audio-windows
-          path: |
-            dist/**
-            installer/**
-          if-no-files-found: warn
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            dist/*.exe
-            dist/*.zip
-            installer/*.exe
-          generate_release_notes: true
-          fail_on_unmatched_files: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          path: installer/**
+          if-no-files-found: error
