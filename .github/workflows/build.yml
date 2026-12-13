@@ -10,8 +10,10 @@ permissions:
   contents: write           # needed so the token can create releases & upload files
 
 jobs:
-  build:
+    build:
     runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     steps:
       - name: Checkout code
